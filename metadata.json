@@ -1,0 +1,6 @@
+{
+  "name": "FarmConnect",
+  "description": "Sistem Manajemen Peternakan Berbasis Sistem Terdistribusi untuk mengelola kandang, ternak, pakan, gudang, kesehatan, dan produksi secara terintegrasi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
