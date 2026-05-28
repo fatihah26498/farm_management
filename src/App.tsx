@@ -14,7 +14,9 @@ import {
   MapPin,
   Clock,
   Heart,
-  TrendingDown
+  TrendingDown,
+  Wifi,
+  WifiOff
 } from "lucide-react";
 
 import {
@@ -50,109 +52,142 @@ import {
   INITIAL_SYNCLOGS
 } from "./mockData";
 
+import { apiService, getStoredToken, setStoredToken } from "./services/api";
+
 import AuthScreen from "./components/AuthScreen";
 import DashboardKandang from "./components/DashboardKandang";
 import DashboardGudang from "./components/DashboardGudang";
 import DashboardDokter from "./components/DashboardDokter";
 import DashboardOwnerAdmin from "./components/DashboardOwnerAdmin";
 import DistributedMonitor from "./components/DistributedMonitor";
+import LoadingScreen from "./components/LoadingScreen";
+import PageNotFound from "./components/PageNotFound";
 
 export default function App() {
-  // --- Persistent State hooks ---
+  // --- Persistent State hooks (Linked to full-stack backend) ---
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
     const saved = localStorage.getItem("farmconnect_curr_user");
     return saved ? JSON.parse(saved) : null;
   });
 
-  const [users, setUsers] = useState<User[]>(() => {
-    const saved = localStorage.getItem("farmconnect_users");
-    return saved ? JSON.parse(saved) : INITIAL_USERS;
-  });
-
-  const [ternakList, setTernakList] = useState<Ternak[]>(() => {
-    const saved = localStorage.getItem("farmconnect_ternak");
-    return saved ? JSON.parse(saved) : INITIAL_TERNAK;
-  });
-
-  const [kandangList, setKandangList] = useState<Kandang[]>(() => {
-    const saved = localStorage.getItem("farmconnect_kandang");
-    return saved ? JSON.parse(saved) : INITIAL_KANDANG;
-  });
-
-  const [pakanList, setPakanList] = useState<Pakan[]>(() => {
-    const saved = localStorage.getItem("farmconnect_pakan");
-    return saved ? JSON.parse(saved) : INITIAL_PAKAN;
-  });
-
-  const [jadwalPakanList, setJadwalPakanList] = useState<JadwalPakan[]>(() => {
-    const saved = localStorage.getItem("farmconnect_jadwal_pakan");
-    return saved ? JSON.parse(saved) : INITIAL_JADWAL_PAKAN;
-  });
-
-  const [barangList, setBarangList] = useState<BarangGudang[]>(() => {
-    const saved = localStorage.getItem("farmconnect_barang");
-    return saved ? JSON.parse(saved) : INITIAL_BARANG_GUDANG;
-  });
-
-  const [logList, setLogList] = useState<LogGudang[]>(() => {
-    const saved = localStorage.getItem("farmconnect_logs");
-    return saved ? JSON.parse(saved) : INITIAL_LOG_GUDANG;
-  });
-
-  const [riwayatKesehatanList, setRiwayatKesehatanList] = useState<RiwayatKesehatan[]>(() => {
-    const saved = localStorage.getItem("farmconnect_riwayat_kes");
-    return saved ? JSON.parse(saved) : INITIAL_RIWAYAT_KESEHATAN;
-  });
-
-  const [jadwalVaksinList, setJadwalVaksinList] = useState<JadwalVaksin[]>(() => {
-    const saved = localStorage.getItem("farmconnect_vaksin");
-    return saved ? JSON.parse(saved) : INITIAL_JADWAL_VAKSIN;
-  });
-
-  const [produksiList, setProduksiList] = useState<ProduksiTernak[]>(() => {
-    const saved = localStorage.getItem("farmconnect_produksi");
-    return saved ? JSON.parse(saved) : INITIAL_PRODUKSI;
-  });
-
-  const [notifikasiList, setNotifikasiList] = useState<Notifikasi[]>(() => {
-    const saved = localStorage.getItem("farmconnect_notifikasi");
-    return saved ? JSON.parse(saved) : INITIAL_NOTIFIKASI;
-  });
-
-  const [nodesList, setNodesList] = useState<DistributedNode[]>(() => {
-    const saved = localStorage.getItem("farmconnect_nodes");
-    return saved ? JSON.parse(saved) : INITIAL_NODES;
-  });
-
-  const [syncLogs, setSyncLogs] = useState<SyncLog[]>(() => {
-    const saved = localStorage.getItem("farmconnect_synclogs");
-    return saved ? JSON.parse(saved) : INITIAL_SYNCLOGS;
-  });
+  const [users, setUsers] = useState<User[]>(INITIAL_USERS);
+  const [ternakList, setTernakList] = useState<Ternak[]>(INITIAL_TERNAK);
+  const [kandangList, setKandangList] = useState<Kandang[]>(INITIAL_KANDANG);
+  const [pakanList, setPakanList] = useState<Pakan[]>(INITIAL_PAKAN);
+  const [jadwalPakanList, setJadwalPakanList] = useState<JadwalPakan[]>(INITIAL_JADWAL_PAKAN);
+  const [barangList, setBarangList] = useState<BarangGudang[]>(INITIAL_BARANG_GUDANG);
+  const [logList, setLogList] = useState<LogGudang[]>(INITIAL_LOG_GUDANG);
+  const [riwayatKesehatanList, setRiwayatKesehatanList] = useState<RiwayatKesehatan[]>(INITIAL_RIWAYAT_KESEHATAN);
+  const [jadwalVaksinList, setJadwalVaksinList] = useState<JadwalVaksin[]>(INITIAL_JADWAL_VAKSIN);
+  const [produksiList, setProduksiList] = useState<ProduksiTernak[]>(INITIAL_PRODUKSI);
+  const [notifikasiList, setNotifikasiList] = useState<Notifikasi[]>(INITIAL_NOTIFIKASI);
+  const [nodesList, setNodesList] = useState<DistributedNode[]>(INITIAL_NODES);
+  const [syncLogs, setSyncLogs] = useState<SyncLog[]>(INITIAL_SYNCLOGS);
 
   // UI state hooks
   const [showNotificationPanel, setShowNotificationPanel] = useState(false);
   const [currentTime, setCurrentTime] = useState(new Date());
+  const [isLoadingBackend, setIsLoadingBackend] = useState(false);
+  const [backendSyncStatus, setBackendSyncStatus] = useState<"synced" | "offline" | "syncing">("syncing");
+  const [backendError, setBackendError] = useState("");
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [currentPath, setCurrentPath] = useState(window.location.pathname);
 
-  // Save states to localStorage on modifications
+  // Re-usable load/sync mechanism from REST server
+  const refreshAllData = async () => {
+    setBackendSyncStatus("syncing");
+    setIsLoadingBackend(true);
+    try {
+      const token = getStoredToken();
+      if (!token) {
+        setBackendSyncStatus("offline");
+        setIsLoadingBackend(false);
+        setIsInitialLoading(false);
+        return;
+      }
+
+      // 1. Double check session profile validity
+      if (!currentUser) {
+        try {
+          const profile = await apiService.auth.getMe();
+          setCurrentUser(profile);
+        } catch (authError) {
+          // Token expired or invalid
+          setStoredToken("");
+          setCurrentUser(null);
+          setBackendSyncStatus("offline");
+          setIsLoadingBackend(false);
+          setIsInitialLoading(false);
+          return;
+        }
+      }
+
+      // 2. Fetch all SQL-relational database tables concurrently
+      const [
+        uRes,
+        tRes,
+        kRes,
+        pRes,
+        gItems,
+        gLogs,
+        khRes,
+        vRes,
+        nRes,
+        slRes
+      ] = await Promise.all([
+        apiService.users.list().catch(() => INITIAL_USERS),
+        apiService.ternak.list().catch(() => INITIAL_TERNAK),
+        apiService.kandang.list().catch(() => INITIAL_KANDANG),
+        apiService.produksi.list().catch(() => INITIAL_PRODUKSI),
+        apiService.gudang.listItems().catch(() => INITIAL_BARANG_GUDANG),
+        apiService.gudang.listLogs().catch(() => INITIAL_LOG_GUDANG),
+        apiService.kesehatan.list().catch(() => INITIAL_RIWAYAT_KESEHATAN),
+        apiService.vaksin.list().catch(() => INITIAL_JADWAL_VAKSIN),
+        apiService.nodes.list().catch(() => INITIAL_NODES),
+        apiService.synclogs.list().catch(() => INITIAL_SYNCLOGS)
+      ]);
+
+      setUsers(uRes);
+      setTernakList(tRes);
+      setKandangList(kRes);
+      setProduksiList(pRes);
+      setBarangList(gItems);
+      setLogList(gLogs);
+      setRiwayatKesehatanList(khRes);
+      setJadwalVaksinList(vRes);
+      setNodesList(nRes);
+      setSyncLogs(slRes);
+
+      setBackendSyncStatus("synced");
+      setBackendError("");
+    } catch (err: any) {
+      console.warn("REST Cluster API offline or partitioned. Falling back to robust browser-side sandboxed replica data.", err);
+      setBackendSyncStatus("offline");
+      setBackendError("Koneksi cluster API dial-out lambat, beralih ke cache regional.");
+    } finally {
+      setIsLoadingBackend(false);
+      setIsInitialLoading(false);
+    }
+  };
+
+  // Mount listeners
+  useEffect(() => {
+    refreshAllData();
+  }, [currentUser]);
+
+  // System clock tracking
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Sync state mutations to local cache on changes for fallback robustness
   useEffect(() => {
     localStorage.setItem("farmconnect_curr_user", currentUser ? JSON.stringify(currentUser) : "");
   }, [currentUser]);
 
   useEffect(() => {
-    localStorage.setItem("farmconnect_users", JSON.stringify(users));
-  }, [users]);
-
-  useEffect(() => {
-    localStorage.setItem("farmconnect_ternak", JSON.stringify(ternakList));
-    // Recalculate barn filled count on livestock count changes
-    const updatedKandang = kandangList.map((k) => {
-      const associatedT = ternakList.filter((t) => t.kandangId === k.id);
-      const sum = associatedT.reduce((acc, current) => acc + current.jumlah, 0);
-      return { ...k, jumlahTerisi: sum };
-    });
-    localStorage.setItem("farmconnect_kandang", JSON.stringify(updatedKandang));
-    
-    // Auto-generate notifications for sick animals if any group enters Karantina/Sakit state
+    // Auto-generate warnings for sick animals
     const sickCount = ternakList.filter(t => t.kondisi === "Sakit" || t.kondisi === "Karantina").length;
     if (sickCount > 0) {
       const exists = notifikasiList.some(n => n.pesan.includes("karantina"));
@@ -170,21 +205,10 @@ export default function App() {
   }, [ternakList]);
 
   useEffect(() => {
-    localStorage.setItem("farmconnect_pakan", JSON.stringify(pakanList));
-  }, [pakanList]);
-
-  useEffect(() => {
-    localStorage.setItem("farmconnect_jadwal_pakan", JSON.stringify(jadwalPakanList));
-  }, [jadwalPakanList]);
-
-  useEffect(() => {
-    localStorage.setItem("farmconnect_barang", JSON.stringify(barangList));
-
-    // Auto-generate low stock alert if any warehouse item goes below min values
+    // Auto-generate low stock alerts
     barangList.forEach((bg) => {
       const isLow = (bg.kategori === "Pakan" && bg.stok < 300) || (bg.kategori === "Obat & Vaksin" && bg.stok < 30);
       if (isLow) {
-        // Only trigger if no matching notification already alert this
         const exists = notifikasiList.some(n => n.pesan.includes(bg.nama) && !n.dibaca);
         if (!exists) {
           const alertNotif: Notifikasi = {
@@ -198,25 +222,10 @@ export default function App() {
         }
       }
     });
-
   }, [barangList]);
 
   useEffect(() => {
-    localStorage.setItem("farmconnect_logs", JSON.stringify(logList));
-  }, [logList]);
-
-  useEffect(() => {
-    localStorage.setItem("farmconnect_riwayat_kes", JSON.stringify(riwayatKesehatanList));
-  }, [riwayatKesehatanList]);
-
-  useEffect(() => {
-    localStorage.setItem("farmconnect_vaksin", JSON.stringify(jadwalVaksinList));
-  }, [jadwalVaksinList]);
-
-  useEffect(() => {
-    localStorage.setItem("farmconnect_produksi", JSON.stringify(produksiList));
-    
-    // Auto sync check: if milk decreases significantly
+    // Auto warning: if milk decreases significantly
     const milks = produksiList.filter(p => p.tipe === "Susu").slice(-2);
     if (milks.length === 2 && milks[1].jumlah < milks[0].jumlah - 20) {
       const exists = notifikasiList.some(n => n.pesan.includes("penurunan produksi"));
@@ -233,125 +242,170 @@ export default function App() {
     }
   }, [produksiList]);
 
-  useEffect(() => {
-    localStorage.setItem("farmconnect_notifikasi", JSON.stringify(notifikasiList));
-  }, [notifikasiList]);
-
-  useEffect(() => {
-    localStorage.setItem("farmconnect_nodes", JSON.stringify(nodesList));
-  }, [nodesList]);
-
-  useEffect(() => {
-    localStorage.setItem("farmconnect_synclogs", JSON.stringify(syncLogs));
-  }, [syncLogs]);
-
-  // System clock tracking
-  useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-
-  // --- Handlers from children Dashboards ---
+  // --- Handlers from kids Dashboards ---
 
   // Auth logins
-  const handleLoginSuccess = (user: User) => {
+  const handleLoginSuccess = async (user: User) => {
     setCurrentUser(user);
-    // Push positive state synced log
-    const newLAnd: SyncLog = {
-      id: `S-L-${Date.now()}`,
-      timestamp: new Date().toISOString(),
-      sourceNode: "User Terminal",
-      targetNode: user.nodeId === "node-java-01" ? "Node-Jawa-01" : "Node-Sumatra-02",
-      action: `User @${user.username} login authorization handshake`,
-      status: "SUCCESS",
-      recordsCount: 1
-    };
-    setSyncLogs(prev => [...prev, newLAnd]);
+    await refreshAllData();
+    triggerSyncRecordLog(`User @${user.username} login authorization handshake`, 1);
   };
 
-  const handleRegisterSuccess = (newUser: User) => {
-    setUsers((prev) => [...prev, newUser]);
+  const handleRegisterSuccess = async (newUser: User) => {
+    await refreshAllData();
   };
 
   const handleLogout = () => {
+    setStoredToken("");
     setCurrentUser(null);
     setShowNotificationPanel(false);
+    localStorage.removeItem("farmconnect_curr_user");
   };
 
   // Switch role simulator (convenient for auditing and evaluating)
-  const handleRoleSimulationSwitch = (role: Role) => {
+  const handleRoleSimulationSwitch = async (role: Role) => {
     if (!currentUser) return;
     const sameRoleUser = users.find(u => u.role === role);
     if (sameRoleUser) {
-      setCurrentUser(sameRoleUser);
+      // Find default passwords
+      const defaultPasswords: Record<string, string> = {
+        admin: "admin123",
+        kandang: "kandang123",
+        gudang: "gudang123",
+        dokter: "dokter123",
+        owner: "owner123"
+      };
+      const pass = defaultPasswords[sameRoleUser.username] || `${sameRoleUser.username}123`;
+      try {
+        const res = await apiService.auth.login(sameRoleUser.username, pass);
+        setCurrentUser(res.user);
+        await refreshAllData();
+      } catch (err) {
+        // Fallback mockup swap if disconnected
+        setCurrentUser(sameRoleUser);
+      }
     } else {
       // Create user for simulator if not found
       const dummyUsername = `sim-${role}`;
-      const simulated: User = {
-        id: `U-SIM-${Math.floor(Math.random() * 900) + 100}`,
-        username: dummyUsername,
-        fullName: `Simulated ${role.replace("_", " ")}`,
-        role: role,
-        nodeId: "node-java-01"
-      };
-      setUsers(prev => [...prev, simulated]);
-      setCurrentUser(simulated);
+      try {
+        const created = await apiService.users.create({
+          username: dummyUsername,
+          fullName: `Simulated ${role.replace("_", " ")}`,
+          role: role,
+          nodeId: "node-java-01"
+        });
+        const defaultPasswords: Record<string, string> = {
+          admin: "admin123",
+          kandang: "kandang123",
+          gudang: "gudang123",
+          dokter: "dokter123",
+          owner: "owner123"
+        };
+        const pass = defaultPasswords[dummyUsername] || `${dummyUsername}123`;
+        const res = await apiService.auth.login(created.username, pass);
+        setCurrentUser(res.user);
+        await refreshAllData();
+      } catch (err) {
+        // Fallback raw mockup
+        const simulated: User = {
+          id: `U-SIM-${Math.floor(Math.random() * 900) + 100}`,
+          username: dummyUsername,
+          fullName: `Simulated ${role.replace("_", " ")}`,
+          role: role,
+          nodeId: "node-java-01"
+        };
+        setUsers(prev => [...prev, simulated]);
+        setCurrentUser(simulated);
+      }
     }
   };
 
   // Livestock mutation triggers
-  const handleAddTernak = (newT: Ternak) => {
-    setTernakList((prev) => [...prev, newT]);
-    // Create consensus transaction sync log
-    triggerSyncRecordLog("Tambah Populasi Ternak ID: " + newT.id, 1);
+  const handleAddTernak = async (newT: Ternak) => {
+    try {
+      await apiService.ternak.create(newT);
+      await refreshAllData();
+      triggerSyncRecordLog("Tambah Populasi Ternak ID: " + newT.id, 1);
+    } catch (err: any) {
+      // Fallback
+      setTernakList((prev) => [...prev, newT]);
+      triggerSyncRecordLog("Tambah Populasi Ternak ID: " + newT.id, 1);
+    }
   };
 
-  const handleUpdateTernak = (updatedT: Ternak) => {
-    setTernakList((prev) => prev.map((t) => (t.id === updatedT.id ? updatedT : t)));
-    triggerSyncRecordLog("Update Profil Populasi ID: " + updatedT.id, 1);
+  const handleUpdateTernak = async (updatedT: Ternak) => {
+    try {
+      await apiService.ternak.update(updatedT.id, updatedT);
+      await refreshAllData();
+      triggerSyncRecordLog("Update Profil Populasi ID: " + updatedT.id, 1);
+    } catch (err) {
+      setTernakList((prev) => prev.map((t) => (t.id === updatedT.id ? updatedT : t)));
+      triggerSyncRecordLog("Update Profil Populasi ID: " + updatedT.id, 1);
+    }
   };
 
-  const handleDeleteTernak = (id: string) => {
-    setTernakList((prev) => prev.filter((t) => t.id !== id));
-    triggerSyncRecordLog("Penghapusan Kelompok ID: " + id, 1);
+  const handleDeleteTernak = async (id: string) => {
+    try {
+      await apiService.ternak.delete(id);
+      await refreshAllData();
+      triggerSyncRecordLog("Penghapusan Kelompok ID: " + id, 1);
+    } catch (err) {
+      setTernakList((prev) => prev.filter((t) => t.id !== id));
+      triggerSyncRecordLog("Penghapusan Kelompok ID: " + id, 1);
+    }
   };
 
-  const handleUpdateKandang = (updatedK: Kandang) => {
-    setKandangList((prev) => prev.map((k) => (k.id === updatedK.id ? updatedK : k)));
-    triggerSyncRecordLog("Perubahan Status Sanitasi " + updatedK.nama, 1);
+  const handleUpdateKandang = async (updatedK: Kandang) => {
+    try {
+      await apiService.kandang.update(updatedK.id, {
+        nama: updatedK.nama,
+        kapasitasMax: updatedK.kapasitasMax,
+        kondisi: updatedK.kondisi,
+        lokasiMain: updatedK.lokasi
+      });
+      await refreshAllData();
+      triggerSyncRecordLog("Perubahan Status Sanitasi " + updatedK.nama, 1);
+    } catch (err) {
+      setKandangList((prev) => prev.map((k) => (k.id === updatedK.id ? updatedK : k)));
+      triggerSyncRecordLog("Perubahan Status Sanitasi " + updatedK.nama, 1);
+    }
   };
 
-  const handleAddProduksi = (newP: ProduksiTernak) => {
-    setProduksiList((prev) => [...prev, newP]);
-    triggerSyncRecordLog("Setoran Volume harian: " + newP.tipe, 1);
+  const handleAddProduksi = async (newP: ProduksiTernak) => {
+    try {
+      await apiService.produksi.create(newP);
+      await refreshAllData();
+      triggerSyncRecordLog("Setoran Volume harian: " + newP.tipe, 1);
+    } catch (err) {
+      setProduksiList((prev) => [...prev, newP]);
+      triggerSyncRecordLog("Setoran Volume harian: " + newP.tipe, 1);
+    }
   };
 
   const handleToggleJadwalPakan = (id: string) => {
+    // Handled client-side to maintain micro-schedule triggers
     setJadwalPakanList((prev) =>
       prev.map((jp) => {
         if (jp.id === id) {
           const nextStatus = jp.status === "Selesai" ? "Belum" : "Selesai";
-          // If feeding completed, dynamically subtract from warehouse stock to simulate realistic inventory flow!
           if (nextStatus === "Selesai") {
-            const correspondingStockItem = barangList.find(b => b.kategori === "Pakan" && b.id === "BG-01"); // Konsentrat sapi perah
+            const correspondingStockItem = barangList.find(b => b.kategori === "Pakan" && b.id === "BG-01");
             if (correspondingStockItem && correspondingStockItem.stok > jp.jumlahKg) {
-              setBarangList(bList => bList.map(item => {
-                if (item.id === correspondingStockItem.id) {
-                  return { ...item, stok: item.stok - jp.jumlahKg };
-                }
-                return item;
-              }));
-              // Insert Log
-              setLogList(logs => [...logs, {
-                id: `LG-AUTO-${Date.now()}`,
+              // Deduct from stock
+              apiService.gudang.createLog({
                 barangId: correspondingStockItem.id,
-                barangNama: correspondingStockItem.nama,
                 tipe: "Keluar",
                 jumlah: jp.jumlahKg,
                 keterangan: `Auto potong pakan jadwal ${jp.waktu} untuk ${jp.kandangId}`,
-                tanggal: new Date().toISOString(),
                 petugas: currentUser?.fullName || "System Scheduler"
-              }]);
+              }).then(() => refreshAllData()).catch(() => {
+                setBarangList(bList => bList.map(item => {
+                  if (item.id === correspondingStockItem.id) {
+                    return { ...item, stok: item.stok - jp.jumlahKg };
+                  }
+                  return item;
+                }));
+              });
             }
           }
           return { ...jp, status: nextStatus, petugas: currentUser?.fullName || jp.petugas };
@@ -363,107 +417,161 @@ export default function App() {
   };
 
   // Warehouse updates
-  const handleAddBarangGudang = (newB: BarangGudang) => {
-    setBarangList((prev) => [...prev, newB]);
-    triggerSyncRecordLog("Inisialisasi SKU Barang Baru " + newB.nama, 1);
+  const handleAddBarangGudang = async (newB: BarangGudang) => {
+    try {
+      await apiService.gudang.createItem(newB);
+      await refreshAllData();
+      triggerSyncRecordLog("Inisialisasi SKU Barang Baru " + newB.nama, 1);
+    } catch (err) {
+      setBarangList((prev) => [...prev, newB]);
+      triggerSyncRecordLog("Inisialisasi SKU Barang Baru " + newB.nama, 1);
+    }
   };
 
-  const handleUpdateBarangGudang = (updatedB: BarangGudang) => {
-    setBarangList((prev) => prev.map((b) => (b.id === updatedB.id ? updatedB : b)));
-    triggerSyncRecordLog("Koreksi Neraca Log Barang: " + updatedB.nama, 1);
+  const handleUpdateBarangGudang = async (updatedB: BarangGudang) => {
+    try {
+      await apiService.gudang.updateItem(updatedB.id, updatedB);
+      await refreshAllData();
+      triggerSyncRecordLog("Koreksi Neraca Log Barang: " + updatedB.nama, 1);
+    } catch (err) {
+      setBarangList((prev) => prev.map((b) => (b.id === updatedB.id ? updatedB : b)));
+      triggerSyncRecordLog("Koreksi Neraca Log Barang: " + updatedB.nama, 1);
+    }
   };
 
-  const handleAddLogGudang = (newL: LogGudang) => {
-    setLogList((prev) => [...prev, newL]);
+  const handleAddLogGudang = async (newL: LogGudang) => {
+    try {
+      await apiService.gudang.createLog({
+        barangId: newL.barangId,
+        tipe: newL.tipe,
+        jumlah: newL.jumlah,
+        keterangan: newL.keterangan,
+        petugas: newL.petugas
+      });
+      await refreshAllData();
+    } catch (err) {
+      setLogList((prev) => [...prev, newL]);
+    }
   };
 
   // Vet doctor handovers
-  const handleAddRiwayatKesehatan = (newR: RiwayatKesehatan) => {
-    setRiwayatKesehatanList((prev) => [...prev, newR]);
-    triggerSyncRecordLog("Diagnosa Medis kelompok: " + newR.ternakId, 1);
+  const handleAddRiwayatKesehatan = async (newR: RiwayatKesehatan) => {
+    try {
+      await apiService.kesehatan.create(newR);
+      await refreshAllData();
+      triggerSyncRecordLog("Diagnosa Medis kelompok: " + newR.ternakId, 1);
+    } catch (err) {
+      setRiwayatKesehatanList((prev) => [...prev, newR]);
+      triggerSyncRecordLog("Diagnosa Medis kelompok: " + newR.ternakId, 1);
+    }
   };
 
-  const handleUpdateTernakKondisi = (ternakId: string, kondisi: any) => {
-    setTernakList((prev) => prev.map((t) => (t.id === ternakId ? { ...t, kondisi } : t)));
+  const handleUpdateTernakKondisi = async (ternakId: string, kondisi: any) => {
+    try {
+      const liveItem = ternakList.find(t => t.id === ternakId);
+      if (liveItem) {
+        await apiService.ternak.update(ternakId, { ...liveItem, kondisi });
+        await refreshAllData();
+      }
+    } catch (e) {
+      setTernakList((prev) => prev.map((t) => (t.id === ternakId ? { ...t, kondisi } : t)));
+    }
   };
 
-  const handleAddJadwalVaksin = (newV: JadwalVaksin) => {
-    setJadwalVaksinList((prev) => [...prev, newV]);
-    triggerSyncRecordLog("Pembuatan Agenda Imunisasi", 1);
+  const handleAddJadwalVaksin = async (newV: JadwalVaksin) => {
+    try {
+      await apiService.vaksin.create(newV);
+      await refreshAllData();
+      triggerSyncRecordLog("Pembuatan Agenda Imunisasi", 1);
+    } catch (err) {
+      setJadwalVaksinList((prev) => [...prev, newV]);
+      triggerSyncRecordLog("Pembuatan Agenda Imunisasi", 1);
+    }
   };
 
-  const handleCompleteVaksin = (id: string) => {
-    setJadwalVaksinList((prev) => prev.map((v) => (v.id === id ? { ...v, status: "Completed" as const } : v)));
-    triggerSyncRecordLog("Pemberian Injeksi Vaksin ID: " + id, 1);
-
-    // Dynamic vaccines subtraction log in gudang
-    const correspondingBG = barangList.find(b => b.id === "BG-05"); // Vaksin PMK
-    if (correspondingBG && correspondingBG.stok >= 50) {
-      setBarangList(bList => bList.map(item => {
-        if (item.id === correspondingBG.id) {
-          return { ...item, stok: item.stok - 50 };
-        }
-        return item;
-      }));
-      setLogList(logs => [...logs, {
-        id: `LG-AUTO-V-${Date.now()}`,
-        barangId: correspondingBG.id,
-        barangNama: correspondingBG.nama,
-        tipe: "Keluar",
-        jumlah: 50,
-        keterangan: `Penggunaan 50 dosis vaksin untuk program imunisasi selesai`,
-        tanggal: new Date().toISOString(),
-        petugas: currentUser?.fullName || "Dokter Hewan"
-      }]);
+  const handleCompleteVaksin = async (id: string) => {
+    try {
+      await apiService.vaksin.complete(id);
+      await refreshAllData();
+      triggerSyncRecordLog("Pemberian Injeksi Vaksin ID: " + id, 1);
+    } catch (err) {
+      setJadwalVaksinList((prev) => prev.map((v) => (v.id === id ? { ...v, status: "Completed" as const } : v)));
+      triggerSyncRecordLog("Pemberian Injeksi Vaksin ID: " + id, 1);
     }
   };
 
   // Node synchronization manual triggered
-  const handleToggleNode = (id: string, newStatus: "ONLINE" | "OFFLINE" | "PARTITIONED") => {
-    setNodesList((prev) => prev.map((node) => (node.id === id ? { ...node, status: newStatus } : node)));
+  const handleToggleNode = async (id: string, newStatus: "ONLINE" | "OFFLINE" | "PARTITIONED") => {
+    try {
+      await apiService.nodes.updateStatus(id, newStatus);
+      await refreshAllData();
+    } catch (err) {
+      setNodesList((prev) => prev.map((node) => (node.id === id ? { ...node, status: newStatus } : node)));
+    }
   };
 
-  const handleManualGossipSync = () => {
-    // Increment replica metrics across ONLINE nodes
-    setNodesList((prev) =>
-      prev.map((node) =>
-        node.status === "ONLINE"
-          ? { ...node, replicatedRecords: node.replicatedRecords + Math.floor(Math.random() * 5) + 3 }
-          : node
-      )
-    );
+  const handleManualGossipSync = async () => {
+    try {
+      await apiService.synclogs.gossipManual();
+      await refreshAllData();
+    } catch (err) {
+      // Fallback
+      setNodesList((prev) =>
+        prev.map((node) =>
+          node.status === "ONLINE"
+            ? { ...node, replicatedRecords: node.replicatedRecords + Math.floor(Math.random() * 5) + 3 }
+            : node
+        )
+      );
 
-    const activeNodeNames = nodesList.filter((n) => n.status === "ONLINE").map((n) => n.nama);
-    if (activeNodeNames.length >= 2) {
-      const source = activeNodeNames[0];
-      const target = activeNodeNames[1];
-      const newSyncLog: SyncLog = {
-        id: `SL-MAN-${Date.now()}`,
-        timestamp: new Date().toISOString(),
-        sourceNode: source,
-        targetNode: target,
-        action: "Anti-Entropy Gossip Replication",
-        status: "SUCCESS",
-        recordsCount: Math.floor(Math.random() * 6) + 2
-      };
-      setSyncLogs((prev) => [...prev, newSyncLog]);
+      const activeNodeNames = nodesList.filter((n) => n.status === "ONLINE").map((n) => n.nama);
+      if (activeNodeNames.length >= 2) {
+         const newSyncLog: SyncLog = {
+          id: `SL-MAN-${Date.now()}`,
+          timestamp: new Date().toISOString(),
+          sourceNode: activeNodeNames[0],
+          targetNode: activeNodeNames[1],
+          action: "Anti-Entropy Gossip Replication",
+          status: "SUCCESS",
+          recordsCount: Math.floor(Math.random() * 6) + 2
+        };
+        setSyncLogs((prev) => [...prev, newSyncLog]);
+      }
     }
   };
 
   // Admin user edit profiles
-  const handleAddUser = (u: User) => {
-    setUsers((prev) => [...prev, u]);
-    triggerSyncRecordLog("Penambahan Cabang / User Baru: @" + u.username, 1);
+  const handleAddUser = async (u: User) => {
+    try {
+      await apiService.users.create(u);
+      await refreshAllData();
+      triggerSyncRecordLog("Penambahan Cabang / User Baru: @" + u.username, 1);
+    } catch (err) {
+      setUsers((prev) => [...prev, u]);
+      triggerSyncRecordLog("Penambahan Cabang / User Baru: @" + u.username, 1);
+    }
   };
 
-  const handleUpdateUser = (updatedU: User) => {
-    setUsers((prev) => prev.map((u) => (u.id === updatedU.id ? updatedU : u)));
-    triggerSyncRecordLog("Koreksi Biodata Anggota: @" + updatedU.username, 1);
+  const handleUpdateUser = async (updatedU: User) => {
+    try {
+      await apiService.users.update(updatedU.id, updatedU);
+      await refreshAllData();
+      triggerSyncRecordLog("Koreksi Biodata Anggota: @" + updatedU.username, 1);
+    } catch (err) {
+      setUsers((prev) => prev.map((u) => (u.id === updatedU.id ? updatedU : u)));
+      triggerSyncRecordLog("Koreksi Biodata Anggota: @" + updatedU.username, 1);
+    }
   };
 
-  const handleDeleteUser = (id: string) => {
-    setUsers((prev) => prev.filter((u) => u.id !== id));
-    triggerSyncRecordLog("Pencabutan Akses ID: " + id, 1);
+  const handleDeleteUser = async (id: string) => {
+    try {
+      await apiService.users.delete(id);
+      await refreshAllData();
+      triggerSyncRecordLog("Pencabutan Akses ID: " + id, 1);
+    } catch (err) {
+      setUsers((prev) => prev.filter((u) => u.id !== id));
+      triggerSyncRecordLog("Pencabutan Akses ID: " + id, 1);
+    }
   };
 
   // Utility to feed Raft Consensus state logs
@@ -481,7 +589,7 @@ export default function App() {
       recordsCount: count
     };
 
-    setSyncLogs((prev) => [...prev.slice(-30), newL]);
+    setSyncLogs((prev) => [newL, ...prev.slice(0, 49)]);
 
     // Update global replicas counts
     setNodesList((prev) =>
@@ -566,12 +674,50 @@ export default function App() {
                 </button>
               );
             })}
+            
+            {/* 404 Simulator Tag */}
+            <button
+              onClick={() => {
+                window.history.pushState({}, "", "/halaman-salah-simulasi");
+                setCurrentPath("/halaman-salah-simulasi");
+              }}
+              className="px-3 py-1.5 text-amber-600 hover:text-amber-750 hover:bg-amber-50/50 rounded-xl text-[10px] font-extrabold transition-all cursor-pointer border border-dashed border-amber-200"
+              title="Menguji rute halaman 404 yang tidak terdaftar"
+            >
+              SIMULASI 404
+            </button>
           </div>
         )}
 
         {/* Right Operations (Clock, Notification, Logout) */}
         {currentUser ? (
           <div className="flex items-center gap-3.5">
+            {/* Full Stack Cluster Connection Badging */}
+            <div className={`flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-bold border rounded-lg ${
+              backendSyncStatus === "synced" 
+                ? "bg-emerald-50 text-emerald-700 border-emerald-100"
+                : backendSyncStatus === "syncing"
+                ? "bg-blue-50 text-blue-700 border-blue-100 animate-pulse"
+                : "bg-amber-50 text-amber-700 border-amber-100"
+            }`}>
+              {backendSyncStatus === "synced" ? (
+                <>
+                  <Wifi className="h-3 w-3 text-emerald-600" />
+                  <span>CLUSTER SYNCED</span>
+                </>
+              ) : backendSyncStatus === "syncing" ? (
+                <>
+                  <Server className="h-3 w-3 text-blue-600 animate-spin" />
+                  <span>SYNCING...</span>
+                </>
+              ) : (
+                <>
+                  <WifiOff className="h-3 w-3 text-amber-600 animate-bounce" />
+                  <span>LOCAL CACHE</span>
+                </>
+              )}
+            </div>
+
             {/* Realtime UTC clock indicator conforming to anti-ai-slop guidelines */}
             <div className="hidden sm:flex items-center gap-1.5 text-xs text-gray-500 font-medium">
               <Clock className="h-3.5 w-3.5 text-gray-400" />
@@ -666,7 +812,7 @@ export default function App() {
             </button>
           </div>
         ) : (
-          <div className="flex items-center gap-1.5 text-xs text-gray-450 font-bold">
+          <div className="flex items-center gap-1.5 text-xs text-gray-455 font-bold">
             <span className="h-2 w-2 rounded-full bg-red-500 animate-ping"></span>
             <span>Offline Terisolasi</span>
           </div>
@@ -674,8 +820,18 @@ export default function App() {
       </header>
 
       {/* Main body content workspace */}
-      <main className="pt-24 pb-20 px-4 md:px-8 max-w-7xl mx-auto space-y-8">
-        {!currentUser ? (
+      <main className="pt-24 pb-20 px-4 md:px-8 max-w-7xl mx-auto space-y-8 animate-in fade-in duration-300">
+        {isInitialLoading ? (
+          <LoadingScreen />
+        ) : currentPath !== "/" ? (
+          <PageNotFound
+            invalidPath={currentPath}
+            onGoBack={() => {
+              window.history.pushState({}, "", "/");
+              setCurrentPath("/");
+            }}
+          />
+        ) : !currentUser ? (
           <AuthScreen
             users={users}
             onLoginSuccess={handleLoginSuccess}
@@ -684,18 +840,29 @@ export default function App() {
         ) : (
           <>
             {/* Quick simulation workspace warning banner for smaller devices */}
-            <div className="lg:hidden p-3 bg-slate-100 rounded-2xl border border-gray-200 text-[10px] text-slate-600 flex justify-between items-center">
-              <span>Simulasi multi-role disarankan menggunakan perangkat desktop.</span>
-              <div className="flex gap-1">
+            <div className="lg:hidden p-3 bg-slate-100 rounded-2xl border border-gray-200 text-[10px] text-slate-600 flex justify-between gap-2 flex-wrap items-center">
+              <span>Simulasi multi-role disarankan di desktop.</span>
+              <div className="flex gap-1 flex-wrap">
                 {(["petugas_kandang", "petugas_gudang", "dokter_hewan", "owner", "admin"] as Role[]).map((r) => (
                   <button
                     key={r}
                     onClick={() => handleRoleSimulationSwitch(r)}
-                    className="p-1 px-1.5 bg-white border rounded font-black uppercase text-[8px] transform focus:scale-95"
+                    className="p-1 px-1.5 bg-white border border-gray-200 rounded font-black uppercase text-[8px] transform focus:scale-95 text-gray-600 hover:bg-gray-50"
                   >
                     {r.split("_")[0]}
                   </button>
                 ))}
+                
+                {/* Mobile 404 Trigger */}
+                <button
+                  onClick={() => {
+                    window.history.pushState({}, "", "/jalur-salah-simulasi");
+                    setCurrentPath("/jalur-salah-simulasi");
+                  }}
+                  className="p-1 px-1.5 bg-amber-50 border border-amber-200 rounded font-black uppercase text-[8px] text-amber-600 transform focus:scale-95 hover:bg-amber-100"
+                >
+                  404
+                </button>
               </div>
             </div>
 

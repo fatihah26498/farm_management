@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { LogIn, UserPlus, Key, Eye, EyeOff, Sparkles, Server, ShieldCheck, CheckCircle, AlertTriangle } from "lucide-react";
 import { User, Role } from "../types";
+import { apiService } from "../services/api";
 
 interface AuthScreenProps {
   users: User[];
@@ -16,6 +17,7 @@ export default function AuthScreen({
   const [isLogin, setIsLogin] = useState(true);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [loading, setLoading] = useState(false);
 
   // Form states
   const [username, setUsername] = useState("");
@@ -24,61 +26,86 @@ export default function AuthScreen({
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    setLoading(true);
 
     if (!username.trim() || !password.trim()) {
       setError("Username dan password wajib diisi.");
+      setLoading(false);
       return;
     }
 
-    // Since this is a distributed frontend simulator, we allow credentials matching the mock database usernames
-    const userMatched = users.find(
-      (u) => u.username === username.trim().toLowerCase()
-    );
-
-    if (userMatched) {
-      onLoginSuccess(userMatched);
-    } else {
-      setError("Akun tidak ditemukan atau password salah. Coba gunakan tombol 'Quick Demo Login' di bawah.");
+    try {
+      const data = await apiService.auth.login(username.trim().toLowerCase(), password.trim());
+      onLoginSuccess(data.user);
+    } catch (err: any) {
+      setError(err.message || "Gagal masuk. Periksa username dan sandi.");
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handleRegister = (e: React.FormEvent) => {
+  const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     setSuccess("");
+    setLoading(true);
 
     if (!username.trim() || !fullName.trim() || !password.trim()) {
       setError("Semua kolom registrasi wajib diisi.");
+      setLoading(false);
       return;
     }
 
-    if (users.some((u) => u.username === username.toLowerCase())) {
-      setError("Username sudah digunakan. Pilih username lain.");
-      return;
+    try {
+      const newUser = await apiService.auth.register({
+        username: username.trim().toLowerCase(),
+        fullName: fullName.trim(),
+        role: role,
+        password: password.trim()
+      });
+      
+      onRegisterSuccess(newUser);
+      setSuccess("Registrasi berhasil! Silakan masuk dengan kata sandi baru.");
+      setUsername(newUser.username);
+      setPassword("");
+      setIsLogin(true);
+    } catch (err: any) {
+      setError(err.message || "Gagal registrasi.");
+    } finally {
+      setLoading(false);
     }
-
-    const newUser: User = {
-      id: `U-${Math.floor(Math.random() * 900) + 100}`,
-      username: username.trim().toLowerCase(),
-      fullName: fullName.trim(),
-      role: role,
-      nodeId: ["node-java-01", "node-sumatra-02", "node-sulawesi-03"][Math.floor(Math.random() * 3)]
-    };
-
-    onRegisterSuccess(newUser);
-    setSuccess("Registrasi berhasil! Silakan masuk dengan akun baru.");
-    setUsername(newUser.username);
-    setPassword("");
-    setIsLogin(true);
   };
 
-  const triggerQuickLogin = (roleName: Role) => {
+  const triggerQuickLogin = async (roleName: Role) => {
+    setError("");
+    setLoading(true);
     const demoUser = users.find((u) => u.role === roleName);
-    if (demoUser) {
-      onLoginSuccess(demoUser);
+    if (!demoUser) {
+      setError("Demo user tidak ditemukan");
+      setLoading(false);
+      return;
+    }
+
+    const defaultPasswords: Record<string, string> = {
+      admin: "admin123",
+      kandang: "kandang123",
+      gudang: "gudang123",
+      dokter: "dokter123",
+      owner: "owner123"
+    };
+
+    const pass = defaultPasswords[demoUser.username] || `${demoUser.username}123`;
+
+    try {
+      const data = await apiService.auth.login(demoUser.username, pass);
+      onLoginSuccess(data.user);
+    } catch (err: any) {
+      setError(`Gagal quick login: ${err.message}`);
+    } finally {
+      setLoading(false);
     }
   };
 
