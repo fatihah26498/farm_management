@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IoT Water Monitoring - TDS Sensor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        @keyframes pulse-soft {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        .animate-pulse-soft {
+            animation: pulse-soft 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen text-slate-800">
+    <!-- Navbar -->
+    <nav class="bg-white border-b border-slate-200 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <div class="flex items-center gap-2">
+                    <div class="bg-blue-600 p-2 rounded-lg text-white">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg>
+                    </div>
+                    <span class="text-xl font-bold tracking-tight text-slate-900">AquaCheck <span class="text-blue-600">IoT</span></span>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="hidden md:flex items-center gap-2 px-3 py-1 bg-green-50 text-green-700 rounded-full text-sm font-medium border border-green-100">
+                        <span class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
+                        Sensor Connected
+                    </div>
+                    <button class="text-slate-500 hover:text-slate-700">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Dashboard Header -->
+        <div class="mb-8 flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div>
+                <h1 class="text-3xl font-bold text-slate-900">Monitoring Kualitas Air</h1>
+                <p class="text-slate-500 mt-1">Sistem identifikasi kelayakan air berbasis sensor TDS (Total Dissolved Solids)</p>
+            </div>
+            <div class="text-sm font-medium text-slate-400 bg-white px-4 py-2 rounded-lg border border-slate-200 shadow-sm">
+                Terakhir diperbarui: <span id="current-time" class="text-slate-700">--:--:--</span>
+            </div>
+        </div>
+
+        <!-- Main Stats Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <!-- TDS Card -->
+            <div class="glass-card rounded-2xl p-6 shadow-sm border-l-4 border-blue-500">
+                <div class="flex items-start justify-between mb-4">
+                    <div>
+                        <p class="text-sm font-semibold text-slate-500 uppercase tracking-wider">Nilai TDS</p>
+                        <h3 class="text-4xl font-bold text-slate-900 mt-1"><span id="tds-value">0</span> <span class="text-lg font-medium text-slate-400">PPM</span></h3>
+                    </div>
+                    <div class="bg-blue-50 p-3 rounded-xl text-blue-600">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 1 1-7.6-11.7 8.38 8.38 0 0 1 3.8.9"/><path d="M16 3v6h6"/><path d="m16 9 6.7 6.7"/></svg>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span id="tds-indicator" class="flex h-2 w-2 rounded-full bg-slate-300"></span>
+                    <span id="tds-status-text" class="text-sm font-medium text-slate-500 italic">Menunggu data...</span>
+                </div>
+            </div>
+
+            <!-- Temperature Card -->
+            <div class="glass-card rounded-2xl p-6 shadow-sm border-l-4 border-orange-500">
+                <div class="flex items-start justify-between mb-4">
+                    <div>
+                        <p class="text-sm font-semibold text-slate-500 uppercase tracking-wider">Suhu Air</p>
+                        <h3 class="text-4xl font-bold text-slate-900 mt-1"><span id="temp-value">0.0</span> <span class="text-lg font-medium text-slate-400">°C</span></h3>
+                    </div>
+                    <div class="bg-orange-50 p-3 rounded-xl text-orange-600">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></svg>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-sm font-medium text-slate-500">Suhu Optimal: 24°C - 30°C</span>
+                </div>
+            </div>
+
+            <!-- Health Status Card -->
+            <div id="health-card" class="rounded-2xl p-6 shadow-sm border-l-4 transition-all duration-500">
+                <div class="flex items-start justify-between mb-4">
+                    <div>
+                        <p class="text-sm font-semibold text-slate-500 uppercase tracking-wider">Status Kelayakan</p>
+                        <h3 id="health-status" class="text-2xl font-bold text-slate-700 mt-1">Inisialisasi...</h3>
+                    </div>
+                    <div id="health-icon" class="p-3 rounded-xl">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                    </div>
+                </div>
+                <div class="text-sm font-medium" id="health-description">
+                    Menganalisis parameter air...
+                </div>
+            </div>
+        </div>
+
+        <!-- Middle Section: Chart & Detailed Info -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- Real-time Chart -->
+            <div class="lg:col-span-2 bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+                <div class="flex items-center justify-between mb-6">
+                    <h3 class="text-lg font-bold text-slate-900">Grafik Real-time TDS</h3>
+                    <div class="flex items-center gap-4">
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-3 h-3 bg-blue-500 rounded-full"></span>
+                            <span class="text-xs font-semibold text-slate-500 uppercase">PPM</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="h-[350px] w-full">
+                    <canvas id="tdsChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Stats & Thresholds -->
+            <div class="space-y-6">
+                <!-- Data Summary -->
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+                    <h3 class="text-lg font-bold text-slate-900 mb-4">Ringkasan Statistik</h3>
+                    <div class="space-y-4">
+                        <div class="flex justify-between items-center py-2 border-b border-slate-50">
+                            <span class="text-slate-500">Rata-rata TDS</span>
+                            <span id="avg-tds" class="font-bold text-slate-900">0 PPM</span>
+                        </div>
+                        <div class="flex justify-between items-center py-2 border-b border-slate-50">
+                            <span class="text-slate-500">TDS Maksimum</span>
+                            <span id="max-tds" class="font-bold text-slate-900">0 PPM</span>
+                        </div>
+                        <div class="flex justify-between items-center py-2 border-b border-slate-50">
+                            <span class="text-slate-500">TDS Minimum</span>
+                            <span id="min-tds" class="font-bold text-slate-900">0 PPM</span>
+                        </div>
+                        <div class="flex justify-between items-center py-2">
+                            <span class="text-slate-500">Durasi Monitoring</span>
+                            <span id="monitoring-duration" class="font-bold text-slate-900">0m 0s</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Standards Info -->
+                <div class="bg-gradient-to-br from-slate-800 to-slate-900 rounded-2xl p-6 shadow-lg text-white">
+                    <h3 class="text-lg font-bold mb-4">Standar Kelayakan TDS</h3>
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between text-sm">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2 h-2 bg-green-400 rounded-full"></span>
+                                <span>< 300 PPM</span>
+                            </div>
+                            <span class="text-green-400 font-semibold">Sangat Layak</span>
+                        </div>
+                        <div class="flex items-center justify-between text-sm">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2 h-2 bg-blue-400 rounded-full"></span>
+                                <span>300 - 600 PPM</span>
+                            </div>
+                            <span class="text-blue-400 font-semibold">Layak</span>
+                        </div>
+                        <div class="flex items-center justify-between text-sm">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2 h-2 bg-yellow-400 rounded-full"></span>
+                                <span>600 - 900 PPM</span>
+                            </div>
+                            <span class="text-yellow-400 font-semibold">Kurang Layak</span>
+                        </div>
+                        <div class="flex items-center justify-between text-sm">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2 h-2 bg-red-400 rounded-full"></span>
+                                <span>> 900 PPM</span>
+                            </div>
+                            <span class="text-red-400 font-semibold">Tidak Layak</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Logs Table -->
+        <div class="mt-8 bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="text-lg font-bold text-slate-900">Log Aktivitas Sensor</h3>
+                <button onclick="exportCSV()" class="text-blue-600 text-sm font-bold hover:underline">Ekspor Data CSV</button>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left">
+                    <thead class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
+                        <tr>
+                            <th class="px-6 py-3 font-semibold">Waktu</th>
+                            <th class="px-6 py-3 font-semibold">Nilai TDS</th>
+                            <th class="px-6 py-3 font-semibold">Suhu (°C)</th>
+                            <th class="px-6 py-3 font-semibold">Status Kualitas</th>
+                            <th class="px-6 py-3 font-semibold">Pesan Sistem</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logs-body" class="text-sm divide-y divide-slate-50">
+                        <!-- Logs will be populated here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 text-center text-slate-400 text-sm border-t border-slate-100 mt-8">
+        &copy; 2026 AquaCheck IoT Solutions. Sistem Pemantauan Kualitas Air Terdistribusi.
+    </footer>
+
+    <script>
+        // -- DATA SIMULATION & UI LOGIC --
+
+        let tdsHistory = [];
+        let labels = [];
+        let logs = [];
+        let maxDataPoints = 20;
+        let startTime = Date.now();
+
+        // Stats tracking
+        let stats = {
+            total: 0,
+            count: 0,
+            max: 0,
+            min: 9999
+        };
+
+        // Initialize Chart
+        const ctx = document.getElementById('tdsChart').getContext('2d');
+        const chart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'TDS (PPM)',
+                    data: tdsHistory,
+                    borderColor: '#3b82f6',
+                    backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                    borderWidth: 3,
+                    fill: true,
+                    tension: 0.4,
+                    pointRadius: 4,
+                    pointBackgroundColor: '#ffffff',
+                    pointBorderColor: '#3b82f6',
+                    pointBorderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: {
+                    intersect: false,
+                    mode: 'index',
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: {
+                            color: '#f1f5f9'
+                        },
+                        ticks: {
+                            callback: function(value) { return value + ' PPM'; }
+                        }
+                    },
+                    x: {
+                        grid: {
+                            display: false
+                        }
+                    }
+                },
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                }
+            }
+        });
+
+        // Function to update stats
+        function updateStats(newTds) {
+            stats.count++;
+            stats.total += newTds;
+            if (newTds > stats.max) stats.max = newTds;
+            if (newTds < stats.min) stats.min = newTds;
+
+            const avg = Math.round(stats.total / stats.count);
+            document.getElementById('avg-tds').textContent = avg + ' PPM';
+            document.getElementById('max-tds').textContent = stats.max + ' PPM';
+            document.getElementById('min-tds').textContent = stats.min + ' PPM';
+        }
+
+        // Function to update duration
+        function updateDuration() {
+            const diff = Date.now() - startTime;
+            const minutes = Math.floor(diff / 60000);
+            const seconds = Math.floor((diff % 60000) / 1000);
+            document.getElementById('monitoring-duration').textContent = `${minutes}m ${seconds}s`;
+        }
+
+        // Function to determine quality
+        function getQuality(tds) {
+            if (tds < 300) return { label: 'Sangat Layak', color: 'green', desc: 'Air sangat bersih dan aman dikonsumsi langsung.' };
+            if (tds < 600) return { label: 'Layak', color: 'blue', desc: 'Kualitas air baik, layak untuk dikonsumsi.' };
+            if (tds < 900) return { label: 'Kurang Layak', color: 'yellow', desc: 'Kadar mineral tinggi, sebaiknya difilter kembali.' };
+            return { label: 'Tidak Layak', color: 'red', desc: 'Bahaya! Mengandung kontaminan tinggi. Tidak untuk diminum.' };
+        }
+
+        // Update UI based on quality
+        function updateHealthUI(quality) {
+            const card = document.getElementById('health-card');
+            const status = document.getElementById('health-status');
+            const icon = document.getElementById('health-icon');
+            const desc = document.getElementById('health-description');
+
+            status.textContent = quality.label;
+            desc.textContent = quality.desc;
+
+            // Reset to base classes before adding new ones
+            card.className = "rounded-2xl p-6 shadow-sm border-l-4 transition-all duration-500 ";
+            icon.className = "p-3 rounded-xl ";
+
+            if (quality.color === 'green') {
+                card.classList.add('bg-green-50', 'border-green-500');
+                icon.classList.add('bg-green-100', 'text-green-600');
+                status.className = 'text-2xl font-bold text-green-700 mt-1';
+                desc.className = 'text-sm font-medium text-green-600';
+            } else if (quality.color === 'blue') {
+                card.classList.add('bg-blue-50', 'border-blue-500');
+                icon.classList.add('bg-blue-100', 'text-blue-600');
+                status.className = 'text-2xl font-bold text-blue-700 mt-1';
+                desc.className = 'text-sm font-medium text-blue-600';
+            } else if (quality.color === 'yellow') {
+                card.classList.add('bg-yellow-50', 'border-yellow-500');
+                icon.classList.add('bg-yellow-100', 'text-yellow-600');
+                status.className = 'text-2xl font-bold text-yellow-700 mt-1';
+                desc.className = 'text-sm font-medium text-yellow-600';
+            } else {
+                card.classList.add('bg-red-50', 'border-red-500');
+                icon.classList.add('bg-red-100', 'text-red-600');
+                status.className = 'text-2xl font-bold text-red-700 mt-1';
+                desc.className = 'text-sm font-medium text-red-600';
+            }
+        }
+
+        // Function to export logs to CSV
+        function exportCSV() {
+            if (logs.length === 0) {
+                alert("Tidak ada data untuk diekspor!");
+                return;
+            }
+
+            let csvContent = "data:text/csv;charset=utf-8,";
+            csvContent += "Waktu,TDS (PPM),Suhu (C),Status\n";
+
+            logs.forEach(function(log) {
+                csvContent += `${log.time},${log.tds},${log.temp},${log.status}\n`;
+            });
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `water_monitoring_log_${Date.now()}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // Add Log Entry
+        function addLog(time, tds, temp, quality) {
+            // Store log in array for export
+            logs.unshift({ time, tds, temp, status: quality.label });
+            if (logs.length > 50) logs.pop();
+
+            const tbody = document.getElementById('logs-body');
+            const row = document.createElement('tr');
+
+            let colorClass = '';
+            if (quality.color === 'green') colorClass = 'bg-green-100 text-green-700';
+            else if (quality.color === 'blue') colorClass = 'bg-blue-100 text-blue-700';
+            else if (quality.color === 'yellow') colorClass = 'bg-yellow-100 text-yellow-700';
+            else colorClass = 'bg-red-100 text-red-700';
+
+            row.innerHTML = `
+                <td class="px-6 py-4 text-slate-500 font-mono">${time}</td>
+                <td class="px-6 py-4 font-bold text-slate-900">${tds} PPM</td>
+                <td class="px-6 py-4 text-slate-700">${temp}°C</td>
+                <td class="px-6 py-4">
+                    <span class="px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${colorClass}">${quality.label}</span>
+                </td>
+                <td class="px-6 py-4 text-slate-500">Pembacaan sensor normal</td>
+            `;
+
+            tbody.prepend(row);
+            if (tbody.children.length > 10) {
+                tbody.lastChild.remove();
+            }
+        }
+
+        // Simulate Sensor Data
+        function fetchData() {
+            // Generate some realistic TDS values
+            // Typically tap water is 100-300. Contaminated could be higher.
+            const baseTDS = 180;
+            const variance = Math.sin(Date.now() / 5000) * 50 + (Math.random() * 20);
+            const tds = Math.max(0, Math.round(baseTDS + variance));
+
+            // Suhu variation
+            const temp = (26.5 + (Math.random() * 0.5)).toFixed(1);
+
+            const now = new Date();
+            const timeStr = now.getHours().toString().padStart(2, '0') + ":" +
+                            now.getMinutes().toString().padStart(2, '0') + ":" +
+                            now.getSeconds().toString().padStart(2, '0');
+
+            // Update Header Time
+            document.getElementById('current-time').textContent = timeStr;
+
+            // Update UI Counters
+            document.getElementById('tds-value').textContent = tds;
+            document.getElementById('temp-value').textContent = temp;
+
+            const quality = getQuality(tds);
+
+            // Update indicator dot
+            const indicator = document.getElementById('tds-indicator');
+            indicator.className = `flex h-2 w-2 rounded-full bg-${quality.color}-500 shadow-[0_0_8px_rgba(0,0,0,0.1)]`;
+            document.getElementById('tds-status-text').textContent = quality.label;
+            document.getElementById('tds-status-text').className = `text-sm font-bold text-${quality.color}-600`;
+
+            updateHealthUI(quality);
+            updateStats(tds);
+            addLog(timeStr, tds, temp, quality);
+
+            // Update Chart
+            labels.push(timeStr);
+            tdsHistory.push(tds);
+
+            if (labels.length > maxDataPoints) {
+                labels.shift();
+                tdsHistory.shift();
+            }
+
+            chart.update('none'); // Update without animation for performance
+        }
+
+        // Start intervals
+        setInterval(fetchData, 3000);
+        setInterval(updateDuration, 1000);
+
+        // Initial fetch
+        fetchData();
+    </script>
+</body>
+</html>
