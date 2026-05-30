@@ -719,6 +719,35 @@ app.put("/api/vaksin/:id/complete", authenticateToken, (req: any, res) => {
   }
 });
 
+/* ==========================================================================
+   8b. JADWAL PAKAN API
+   ========================================================================== */
+app.get("/api/jadwal-pakan", authenticateToken, (req, res) => {
+  return res.json(queryField("jadwalPakan"));
+});
+
+app.put("/api/jadwal-pakan/:id", authenticateToken, (req: any, res) => {
+  try {
+    const { id } = req.params;
+    const { status, petugas } = req.body;
+    const db = getDB();
+    const idx = db.jadwalPakan.findIndex(v => v.id === id);
+    if (idx === -1) {
+      return res.status(404).json({ error: "Jadwal pakan tidak ditemukan" });
+    }
+
+    db.jadwalPakan[idx].status = status || db.jadwalPakan[idx].status;
+    db.jadwalPakan[idx].petugas = petugas || db.jadwalPakan[idx].petugas;
+
+    writeDB(db);
+    logUserActivity(req.user.username, `Memperbarui status jadwal pakan: ${id} menjadi ${status}`, 1);
+
+    return res.json(db.jadwalPakan[idx]);
+  } catch (err: any) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
 
 /* ==========================================================================
    9. AUDIT REPORTS ARCHIVE API

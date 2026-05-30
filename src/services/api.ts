@@ -8,6 +8,7 @@ import {
   LogGudang,
   RiwayatKesehatan,
   JadwalVaksin,
+  JadwalPakan,
   ProduksiTernak,
   SyncLog,
   DistributedNode,
@@ -223,6 +224,19 @@ export const apiService = {
     async complete(id: string): Promise<JadwalVaksin> {
       return request<JadwalVaksin>(`/api/vaksin/${id}/complete`, {
         method: "PUT"
+      });
+    }
+  },
+
+  // --- FEEDING SCHEDULES CONTROLLERS ---
+  jadwalPakan: {
+    async list(): Promise<JadwalPakan[]> {
+      return request<JadwalPakan[]>("/api/jadwal-pakan", { method: "GET" });
+    },
+    async update(id: string, payload: any): Promise<JadwalPakan> {
+      return request<JadwalPakan>(`/api/jadwal-pakan/${id}`, {
+        method: "PUT",
+        body: JSON.stringify(payload)
       });
     }
   },

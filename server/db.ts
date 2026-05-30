@@ -14,6 +14,7 @@ export interface DBStructure {
   logGudang: any[];
   riwayatKesehatan: any[];
   jadwalVaksin: any[];
+  jadwalPakan: any[];
   savedReports: any[];
   nodes: any[];
   syncLogs: any[];
@@ -82,6 +83,15 @@ const DEFAULT_DB: DBStructure = {
     { id: "JV-02", namaVaksin: "Vaksin AI G7 (Flu Burung)", jenisTarget: "Ayam Petelur", kandangId: "K-03", tanggalVaksin: "2026-05-28", status: "Scheduled" },
     { id: "JV-03", namaVaksin: "Vaksin Antraks Tahunan", jenisTarget: "Semua", kandangId: "K-02", tanggalVaksin: "2026-05-24", status: "Completed" },
     { id: "JV-04", namaVaksin: "Obat Cacing Massal Kambing", jenisTarget: "Kambing Etawa", kandangId: "K-04", tanggalVaksin: "2026-05-26", status: "Completed" }
+  ],
+  jadwalPakan: [
+    { id: "JP-01", kandangId: "K-01", pakanId: "BG-01", waktu: "Pagi", jumlahKg: 120, status: "Selesai", petugas: "Andi Wijaya" },
+    { id: "JP-02", kandangId: "K-01", pakanId: "BG-02", waktu: "Siang", jumlahKg: 200, status: "Selesai", petugas: "Andi Wijaya" },
+    { id: "JP-03", kandangId: "K-01", pakanId: "BG-03", waktu: "Sore", jumlahKg: 150, status: "Belum", petugas: "Andi Wijaya" },
+    { id: "JP-04", kandangId: "K-02", pakanId: "BG-02", waktu: "Pagi", jumlahKg: 150, status: "Selesai", petugas: "Andi Wijaya" },
+    { id: "JP-05", kandangId: "K-02", pakanId: "BG-03", waktu: "Sore", jumlahKg: 120, status: "Belum", petugas: "Andi Wijaya" },
+    { id: "JP-06", kandangId: "K-03", pakanId: "BG-04", waktu: "Pagi", jumlahKg: 80, status: "Selesai", petugas: "Andi Wijaya" },
+    { id: "JP-07", kandangId: "K-03", pakanId: "BG-04", waktu: "Sore", jumlahKg: 80, status: "Belum", petugas: "Andi Wijaya" }
   ],
   savedReports: [
     {

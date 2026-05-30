@@ -42,21 +42,14 @@ export const INITIAL_TERNAK: Ternak[] = [
   { id: "T-09", jenis: "Kambing Etawa", umur: 9, berat: 38, jumlah: 4, kondisi: "Karantina", kandangId: "K-05", lastUpdated: "2026-05-27T04:00:00Z" } // Karantina di kandang karantina
 ];
 
-export const INITIAL_PAKAN: Pakan[] = [
-  { id: "P-01", nama: "Konsentrat Sapi Perah Premium", stokKg: 1250, minStokKg: 200, tipe: "Pakan Konsentrat", lastSupplied: "2026-05-25T10:00:00Z" },
-  { id: "P-02", nama: "Silase Jagung Fermentasi", stokKg: 3400, minStokKg: 500, tipe: "Silase", lastSupplied: "2026-05-24T08:30:00Z" },
-  { id: "P-03", nama: "Hijauan Rumput Gajah Segar", stokKg: 150, minStokKg: 300, tipe: "Hijauan", lastSupplied: "2026-05-26T16:00:00Z" }, // WARNING: Low stock!
-  { id: "P-04", nama: "Pelet Ayam Petelur Gold", stokKg: 85, minStokKg: 150, tipe: "Pakan Butiran", lastSupplied: "2026-05-20T11:00:00Z" } // WARNING: Low stock!
-];
-
 export const INITIAL_JADWAL_PAKAN: JadwalPakan[] = [
-  { id: "JP-01", kandangId: "K-01", pakanId: "P-01", waktu: "Pagi", jumlahKg: 120, status: "Selesai", petugas: "Andi Wijaya" },
-  { id: "JP-02", kandangId: "K-01", pakanId: "P-02", waktu: "Siang", jumlahKg: 200, status: "Selesai", petugas: "Andi Wijaya" },
-  { id: "JP-03", kandangId: "K-01", pakanId: "P-03", waktu: "Sore", jumlahKg: 150, status: "Belum", petugas: "Andi Wijaya" },
-  { id: "JP-04", kandangId: "K-02", pakanId: "P-02", waktu: "Pagi", jumlahKg: 150, status: "Selesai", petugas: "Andi Wijaya" },
-  { id: "JP-05", kandangId: "K-02", pakanId: "P-03", waktu: "Sore", jumlahKg: 120, status: "Belum", petugas: "Andi Wijaya" },
-  { id: "JP-06", kandangId: "K-03", pakanId: "P-04", waktu: "Pagi", jumlahKg: 80, status: "Selesai", petugas: "Andi Wijaya" },
-  { id: "JP-07", kandangId: "K-03", pakanId: "P-04", waktu: "Sore", jumlahKg: 80, status: "Belum", petugas: "Andi Wijaya" }
+  { id: "JP-01", kandangId: "K-01", pakanId: "BG-01", waktu: "Pagi", jumlahKg: 120, status: "Selesai", petugas: "Andi Wijaya" },
+  { id: "JP-02", kandangId: "K-01", pakanId: "BG-02", waktu: "Siang", jumlahKg: 200, status: "Selesai", petugas: "Andi Wijaya" },
+  { id: "JP-03", kandangId: "K-01", pakanId: "BG-03", waktu: "Sore", jumlahKg: 150, status: "Belum", petugas: "Andi Wijaya" },
+  { id: "JP-04", kandangId: "K-02", pakanId: "BG-02", waktu: "Pagi", jumlahKg: 150, status: "Selesai", petugas: "Andi Wijaya" },
+  { id: "JP-05", kandangId: "K-02", pakanId: "BG-03", waktu: "Sore", jumlahKg: 120, status: "Belum", petugas: "Andi Wijaya" },
+  { id: "JP-06", kandangId: "K-03", pakanId: "BG-04", waktu: "Pagi", jumlahKg: 80, status: "Selesai", petugas: "Andi Wijaya" },
+  { id: "JP-07", kandangId: "K-03", pakanId: "BG-04", waktu: "Sore", jumlahKg: 80, status: "Belum", petugas: "Andi Wijaya" }
 ];
 
 export const INITIAL_BARANG_GUDANG: BarangGudang[] = [
@@ -74,7 +67,7 @@ export const INITIAL_LOG_GUDANG: LogGudang[] = [
   { id: "LG-01", barangId: "BG-01", barangNama: "Konsentrat Sapi Perah Premium", tipe: "Masuk", jumlah: 2000, keterangan: "Penerimaan PO #9910 dari PT Sinergi", tanggal: "2026-05-25T10:00:00Z", petugas: "Siti Rahma" },
   { id: "LG-02", barangId: "BG-01", barangNama: "Konsentrat Sapi Perah Premium", tipe: "Keluar", jumlah: 120, keterangan: "Distribusi Pakan Pagi Kandang K-01", tanggal: "2026-05-27T01:30:00Z", petugas: "Siti Rahma" },
   { id: "LG-03", barangId: "BG-04", barangNama: "Pelet Ayam Petelur Gold", tipe: "Keluar", jumlah: 80, keterangan: "Distribusi Pakan Pagi Kandang K-03", tanggal: "2026-05-27T01:45:00Z", petugas: "Siti Rahma" },
-  { id: "LG-04", barangId: "BG-05", barangNama: "Vaksin PMK (Aftosa)", tipe: "Masuk", jumlah: 150, keterangan: "Bantuan Hibah Pemerintah Malangs", tanggal: "2026-05-26T09:00:00Z", petugas: "Siti Rahma" },
+  { id: "LG-04", barangId: "BG-05", barangNama: "Vaksin PMK (Aftosa)", tipe: "Masuk", jumlah: 150, keterangan: "Bantuan Hibah Pemerintah Malang", tanggal: "2026-05-26T09:00:00Z", petugas: "Siti Rahma" },
   { id: "LG-05", barangId: "BG-08", barangNama: "Disinfektan Kandang Citrosant", tipe: "Keluar", jumlah: 5, keterangan: "Penyemprotan mingguan Kandang K-03", tanggal: "2026-05-26T14:00:00Z", petugas: "Siti Rahma" }
 ];
 
