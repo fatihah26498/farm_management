@@ -40,7 +40,6 @@ import {
   INITIAL_USERS,
   INITIAL_TERNAK,
   INITIAL_KANDANG,
-  INITIAL_PAKAN,
   INITIAL_JADWAL_PAKAN,
   INITIAL_BARANG_GUDANG,
   INITIAL_LOG_GUDANG,
@@ -73,7 +72,6 @@ export default function App() {
   const [users, setUsers] = useState<User[]>(INITIAL_USERS);
   const [ternakList, setTernakList] = useState<Ternak[]>(INITIAL_TERNAK);
   const [kandangList, setKandangList] = useState<Kandang[]>(INITIAL_KANDANG);
-  const [pakanList, setPakanList] = useState<Pakan[]>(INITIAL_PAKAN);
   const [jadwalPakanList, setJadwalPakanList] = useState<JadwalPakan[]>(INITIAL_JADWAL_PAKAN);
   const [barangList, setBarangList] = useState<BarangGudang[]>(INITIAL_BARANG_GUDANG);
   const [logList, setLogList] = useState<LogGudang[]>(INITIAL_LOG_GUDANG);
@@ -132,6 +130,7 @@ export default function App() {
         gLogs,
         khRes,
         vRes,
+        jpRes,
         nRes,
         slRes
       ] = await Promise.all([
@@ -143,6 +142,7 @@ export default function App() {
         apiService.gudang.listLogs().catch(() => INITIAL_LOG_GUDANG),
         apiService.kesehatan.list().catch(() => INITIAL_RIWAYAT_KESEHATAN),
         apiService.vaksin.list().catch(() => INITIAL_JADWAL_VAKSIN),
+        apiService.jadwalPakan.list().catch(() => INITIAL_JADWAL_PAKAN),
         apiService.nodes.list().catch(() => INITIAL_NODES),
         apiService.synclogs.list().catch(() => INITIAL_SYNCLOGS)
       ]);
@@ -155,6 +155,7 @@ export default function App() {
       setLogList(gLogs);
       setRiwayatKesehatanList(khRes);
       setJadwalVaksinList(vRes);
+      setJadwalPakanList(jpRes);
       setNodesList(nRes);
       setSyncLogs(slRes);
 
@@ -382,38 +383,38 @@ export default function App() {
     }
   };
 
-  const handleToggleJadwalPakan = (id: string) => {
-    // Handled client-side to maintain micro-schedule triggers
-    setJadwalPakanList((prev) =>
-      prev.map((jp) => {
-        if (jp.id === id) {
-          const nextStatus = jp.status === "Selesai" ? "Belum" : "Selesai";
-          if (nextStatus === "Selesai") {
-            const correspondingStockItem = barangList.find(b => b.kategori === "Pakan" && b.id === "BG-01");
-            if (correspondingStockItem && correspondingStockItem.stok > jp.jumlahKg) {
-              // Deduct from stock
-              apiService.gudang.createLog({
-                barangId: correspondingStockItem.id,
-                tipe: "Keluar",
-                jumlah: jp.jumlahKg,
-                keterangan: `Auto potong pakan jadwal ${jp.waktu} untuk ${jp.kandangId}`,
-                petugas: currentUser?.fullName || "System Scheduler"
-              }).then(() => refreshAllData()).catch(() => {
-                setBarangList(bList => bList.map(item => {
-                  if (item.id === correspondingStockItem.id) {
-                    return { ...item, stok: item.stok - jp.jumlahKg };
-                  }
-                  return item;
-                }));
-              });
-            }
-          }
-          return { ...jp, status: nextStatus, petugas: currentUser?.fullName || jp.petugas };
+  const handleToggleJadwalPakan = async (id: string) => {
+    const item = jadwalPakanList.find(j => j.id === id);
+    if (!item) return;
+
+    const nextStatus = item.status === "Selesai" ? "Belum" : "Selesai";
+    const currentPetugas = currentUser?.fullName || item.petugas;
+
+    try {
+      await apiService.jadwalPakan.update(id, { status: nextStatus, petugas: currentPetugas });
+
+      if (nextStatus === "Selesai") {
+        const correspondingStockItem = barangList.find(b => b.kategori === "Pakan" && b.id === item.pakanId);
+        if (correspondingStockItem && correspondingStockItem.stok >= item.jumlahKg) {
+          await apiService.gudang.createLog({
+            barangId: correspondingStockItem.id,
+            tipe: "Keluar",
+            jumlah: item.jumlahKg,
+            keterangan: `Potong pakan otomatis: Jadwal ${item.waktu} di ${item.kandangId}`,
+            petugas: currentPetugas
+          });
         }
-        return jp;
-      })
-    );
-    triggerSyncRecordLog("Checklist feeding schedule", 1);
+      }
+
+      await refreshAllData();
+      triggerSyncRecordLog(`Update status pakan ${id} ke ${nextStatus}`, 1);
+    } catch (err) {
+      console.error("Gagal memperbarui jadwal pakan", err);
+      // Fallback UI
+      setJadwalPakanList(prev => prev.map(jp =>
+        jp.id === id ? { ...jp, status: nextStatus, petugas: currentPetugas } : jp
+      ));
+    }
   };
 
   // Warehouse updates
@@ -880,7 +881,7 @@ export default function App() {
                   onAddProduksi={handleAddProduksi}
                   jadwalPakanList={jadwalPakanList}
                   onToggleJadwalPakan={handleToggleJadwalPakan}
-                  pakanList={pakanList}
+                  pakanList={barangList.filter(b => b.kategori === "Pakan")}
                   petugasNama={currentUser.fullName}
                 />
               )}
