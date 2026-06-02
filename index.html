@@ -1,33 +1,103 @@
-<!doctype html>
-<html lang="id">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    
-    <!-- SEO Meta Tags -->
-    <title>FarmConnect – Sistem Manajemen Peternakan Terdistribusi & Paralel</title>
-    <meta name="description" content="Platform full-stack modern dengan Replikasi Gossip & Konsensus Terdistribusi untuk manajemen pakan, kesehatan, produksi ternak, dan laporan audit terintegrasi." />
-    <meta name="keywords" content="FarmConnect, manajemen peternakan, ternak terdistribusi, replikasi gossip, audit kandang, dokter hewan, pakan gudang" />
-    <meta name="author" content="FarmConnect Team" />
-    <meta name="theme-color" content="#059669" />
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Water Filter - IoT Water Quality Monitoring</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Lucide Icons (Optional, using simple SVGs/CSS instead for zero-dep vanilla feel) -->
+</head>
+<body>
+    <div class="background-animation"></div>
+    <div class="container">
+        <!-- Header -->
+        <header>
+            <div class="logo-section">
+                <div class="logo">💧</div>
+                <div class="title-group">
+                    <h1>Smart Water Filter</h1>
+                    <p class="subtitle">IoT Water Quality Monitoring System</p>
+                </div>
+            </div>
+            <div class="header-info">
+                <div id="device-status" class="status-badge offline">OFFLINE</div>
+                <div id="realtime-clock" class="clock">00:00:00</div>
+            </div>
+        </header>
 
-    <!-- Open Graph / Facebook -->
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content="FarmConnect – Sistem Manajemen Peternakan Terdistribusi" />
-    <meta property="og:description" content="Sinkronisasi multi-node regional dengan arsitektur tangguh untuk peternakan modern." />
-    <meta property="og:image" content="https://images.unsplash.com/photo-1516467508483-a7212febe31a?auto=format&fit=crop&w=1200&q=80" />
+        <!-- Configuration (Blynk Token) -->
+        <section class="config-section glass">
+            <input type="password" id="blynk-token" placeholder="Enter Blynk Auth Token">
+            <button id="connect-btn">Connect</button>
+        </section>
 
-    <!-- Twitter -->
-    <meta property="twitter:card" content="summary_large_image" />
-    <meta property="twitter:title" content="FarmConnect – Sistem Manajemen Peternakan Terdistribusi" />
-    <meta property="twitter:description" content="Sinkronisasi asinkron multi-node regional dengan arsitektur tangguh." />
+        <!-- Main Dashboard Grid -->
+        <main class="dashboard-grid">
+            <!-- Card: Status Air -->
+            <div class="card glass status-card" id="water-status-card">
+                <h3>Water Status</h3>
+                <div id="water-eligibility" class="status-value">CHECKING...</div>
+                <p>Based on TDS value</p>
+            </div>
 
-    <!-- Favicon (Emoji SVG) -->
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2285%22>🌾</text></svg>">
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+            <!-- Card: TDS Value -->
+            <div class="card glass">
+                <h3>TDS Value</h3>
+                <div class="value-display">
+                    <span id="tds-value">0</span> <span class="unit">ppm</span>
+                </div>
+                <p class="sensor-info">Gravity TDS Sensor (V0)</p>
+            </div>
+
+            <!-- Card: Pump Status -->
+            <div class="card glass">
+                <h3>Pump Status</h3>
+                <div id="pump-status" class="toggle-status">OFF</div>
+                <p>Blynk Virtual Pin V1</p>
+            </div>
+
+            <!-- Card: Relay Status -->
+            <div class="card glass">
+                <h3>Relay Status</h3>
+                <div id="relay-status" class="toggle-status">OFF</div>
+                <p>Blynk Virtual Pin V2</p>
+            </div>
+
+            <!-- Card: Monitoring Kualitas -->
+            <div class="card glass">
+                <h3>Water Monitoring</h3>
+                <div id="quality-level" class="quality-value">UNKNOWN</div>
+                <p>Quality Assessment</p>
+            </div>
+        </main>
+
+        <!-- Visualizations -->
+        <section class="visualization-grid">
+            <div class="chart-container glass">
+                <h3>TDS Level History</h3>
+                <canvas id="tdsChart"></canvas>
+            </div>
+
+            <div class="log-container glass">
+                <h3>Activity Log</h3>
+                <div id="activity-log" class="log-list">
+                    <!-- Logs will appear here -->
+                    <div class="log-item">System initialized...</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer>
+            <p>&copy; 2026 Smart Water Filter - Developed by Student Project</p>
+        </footer>
+    </div>
+
+    <!-- Notification Popup -->
+    <div id="notification-container"></div>
+
+    <script src="script.js"></script>
+</body>
 </html>
-
